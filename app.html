@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snappy Slices</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+  body{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;overflow:hidden}
+  #game{width:100vw;height:100vh;position:relative}
+  #header{display:flex;justify-content:space-between;padding:15px;background:rgba(0,0,0,0.3)}
+  #score,#tokens{font-size:18px;font-weight:bold}
+  #playArea{width:100%;height:70%;position:relative;overflow:hidden;background:rgba(255,255,255,0.1)}
+  .fruit{position:absolute;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:35px;cursor:pointer;user-select:none}
+  #menu{position:absolute;bottom:0;width:100%;display:flex;justify-content:space-around;padding:15px;background:rgba(0,0,0,0.4)}
+  .btn{padding:12px 20px;border:none;border-radius:12px;background:#ff6b6b;color:#fff;font-weight:bold;cursor:pointer}
+  .btn:active{transform:scale(0.95)}
+  #withdrawModal,#referralModal{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#000;padding:20px;border-radius:15px;width:90%;max-width:350px}
+  input{width:100%;padding:10px;margin:10px 0;border:1px solid #ccc;border-radius:8px}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="header">
+    <div id="score">Score: 0</div>
+    <div id="tokens">Tokens: 0</div>
+  </div>
+  <div id="playArea"></div>
+  <div id="menu">
+    <button class="btn" onclick="showWithdraw()">Withdraw</button>
+    <button class="btn" onclick="showReferral()">Referral</button>
+  </div>
+
+  <div id="withdrawModal">
+    <h3>Withdraw USDT</h3>
+    <p>Rate: 1000 Tokens = 1 USDT</p>
+    <p>Min: 5 USDT</p>
+    <input id="wallet" placeholder="BEP20 Wallet Address">
+    <input id="amount" type="number" placeholder="USDT Amount">
+    <button class="btn" onclick="submitWithdraw()">Submit</button>
+    <button class="btn" onclick="closeModals()">Close</button>
+  </div>
+
+  <div id="referralModal">
+    <h3>Refer Friends</h3>
+    <p>Your Link:</p>
+    <input id="refLink" readonly>
+    <button class="btn" onclick="copyRef()">Copy</button>
+    <button class="btn" onclick="closeModals()">Close</button>
+  </div>
+</div>
+
+<script type="module">
+  // ===== FIREBASE SETUP =====
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDpx5ayxp4OlkR0IOnwPeL4Wf6SXPs4sc4",
+    authDomain: "https://snappyslices-2baa7.firebaseapp.com", 
+    projectId: "snappyslices-2baa7",
+    storageBucket: "https://snappyslices-2baa7.firebasestorage.app",
+    messagingSenderId: "829032758762",
+    appId: "1:829032758762:web:35e67e0e67c09354dac693"
+  };
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // ===== TELEGRAM USER =====
+  const tg = window.Telegram.WebApp;
+  tg.expand();
+  const user = tg.initDataUnsafe?.user;
+  const userId = user?.id || "guest_" + Math.random();
+  const userRef = doc(db, "users", String(userId));
+
+  // ===== GAME VARS =====
+  let score = 0;
+  let tokens = 0;
+  const fruits = ['🍉','🍎','🍊','🍇','🍓','🥝'];
+  const playArea = document.getElementById('playArea');
+
+  // Load user data
+  async function loadUser(){
+    const snap = await getDoc(userRef);
+    if(snap.exists()){
+      tokens = snap.data().tokens || 0;
+    }
+    updateUI();
+  }
+  loadUser();
+
+  function updateUI(){
+    document.getElementById('score').innerText = Score: ${score};
+    document.getElementById('tokens').innerText = Tokens: ${tokens};
+  }
+
+  // Spawn fruits
+  setInterval(()=>{
+    const fruit = document.createElement('div');
+    fruit.className = 'fruit';
+    fruit.innerText = fruits[Math.floor(Math.random()*fruits.length)];
+    fruit.style.left = Math.random()*80 + '%';
+    fruit.style.
+ top = '-60px';
+    playArea.appendChild(fruit);
+    
+    fruit.onclick = async () =>{
+      score += 10;
+      tokens += 10;
+      await updateDoc(userRef, {tokens}).catch(()=>setDoc(userRef,{tokens,userId,createdAt:serverTimestamp()}));
+      fruit.remove();
+      updateUI();
+    }
+    
+    let pos = -60;
+    const fall = setInterval(()=>{
+      pos += 5;
+      fruit.style.top = pos + 'px';
+      if(pos > window.innerHeight){clearInterval(fall); fruit.remove();}
+    }, 30);
+  }, 800);
+
+  // ===== WITHDRAW =====
+  window.showWithdraw = () => document.getElementById('withdrawModal').style.display='block';
+  window.showReferral = () => {
+    document.getElementById('referralModal').style.display='block';
+    document.getElementById('refLink').value = https://t.me/PASTE_YOUR_BOT_USERNAME?start=ref${userId};
+  }
+  window.closeModals = () => {
+    document.getElementById('withdrawModal').style.display='none';
+    document.getElementById('referralModal').style.display='none';
+  }
+  window.copyRef = () => {navigator.clipboard.writeText(document.getElementById('refLink').value)}
+  
+  window.submitWithdraw = async () =>{
+    const wallet = document.getElementById('wallet').value;
+    const amount = parseFloat(document.getElementById('amount').value);
+    const neededTokens = amount * 1000;
+    if(tokens < neededTokens){alert("Not enough tokens"); return;}
+    if(amount < 5){alert("Min withdraw 5 USDT"); return;}
+    
+    await addDoc(collection(db,"withdrawals"),{
+      userId, wallet, amount, tokens:neededTokens, status:"pending", createdAt:serverTimestamp()
+    });
+    tokens -= neededTokens;
+    await updateDoc(userRef,{tokens});
+    alert("Withdrawal request sent!");
+    closeModals(); updateUI();
+  }
+</script>
+</body>
+</html>
